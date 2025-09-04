@@ -1,11 +1,11 @@
 TERMUX_PKG_HOMEPAGE=http://www.softsynth.com/pforth/
 TERMUX_PKG_DESCRIPTION="Portable Forth in C"
 TERMUX_PKG_LICENSE="Public Domain"
+TERMUX_PKG_LICENSE_FILE="license.txt"
 TERMUX_PKG_MAINTAINER="@termux"
-_COMMIT=1aa4eb4976630fdb6882bb3aacb97aa09f69571e
-TERMUX_PKG_VERSION=20211129
-TERMUX_PKG_SRCURL=https://github.com/philburk/pforth/archive/${_COMMIT}.zip
-TERMUX_PKG_SHA256=f06e5142d37c203a706057b303db18494919069583414731e2578ac374c01f61
+TERMUX_PKG_VERSION=1:2.0.1
+TERMUX_PKG_SRCURL=https://github.com/philburk/pforth/archive/refs/tags/v${TERMUX_PKG_VERSION#*:}.tar.gz
+TERMUX_PKG_SHA256=f4c417d7d1f2c187716263484bdc534d3224b6d159e049d00828a89fa5d6894d
 TERMUX_PKG_HOSTBUILD=true
 TERMUX_PKG_BUILD_IN_SRC=true
 
@@ -44,5 +44,5 @@ termux_step_post_configure() {
 }
 
 termux_step_make_install() {
-	install -m700 fth/pforth_standalone $TERMUX_PREFIX/bin/pforth
+	install -m700 fth/pforth_standalone $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin/pforth
 }

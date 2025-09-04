@@ -2,10 +2,10 @@ TERMUX_PKG_HOMEPAGE=https://www.openssh.com/
 TERMUX_PKG_DESCRIPTION="Secure shell for logging into a remote machine"
 TERMUX_PKG_LICENSE="BSD"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION=9.0p1
+TERMUX_PKG_VERSION=9.3p1
 TERMUX_PKG_REVISION=2
 TERMUX_PKG_SRCURL=https://fastly.cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-${TERMUX_PKG_VERSION}.tar.gz
-TERMUX_PKG_SHA256=03974302161e9ecce32153cfa10012f1e65c8f3750f573a73ab1befd5972a28a
+TERMUX_PKG_SHA256=e9baba7701a76a51f3d85a62c383a3c9dcd97fa900b859bc7db114c1868af8a8
 TERMUX_PKG_DEPENDS="krb5, ldns, libandroid-support, libedit, openssh-sftp-server, openssl, termux-auth, zlib"
 TERMUX_PKG_CONFLICTS="dropbear"
 # --disable-strip to prevent host "install" command to use "-s", which won't work for target binaries:
@@ -37,6 +37,7 @@ ac_cv_func_getlastlogxbyname=no
 ac_cv_func_readpassphrase=no
 ac_cv_func_strnvis=no
 ac_cv_header_sys_un_h=yes
+ac_cv_lib_crypt_crypt=no
 ac_cv_search_getrrsetbyname=no
 ac_cv_func_bzero=yes
 "
@@ -50,43 +51,31 @@ TERMUX_PKG_CONFFILES="etc/ssh/ssh_config etc/ssh/sshd_config"
 TERMUX_PKG_SERVICE_SCRIPT=("sshd" 'exec sshd -D -e 2>&1')
 
 termux_step_pre_configure() {
-	# Certain packages are not safe to build on device because their
-	# build.sh script deletes specific files in $TERMUX_PREFIX.
-	if $TERMUX_ON_DEVICE_BUILD; then
-		termux_error_exit "Package '$TERMUX_PKG_NAME' is not safe for on-device builds."
-	fi
-
 	autoreconf
 
 	CPPFLAGS+=" -DHAVE_ATTRIBUTE__SENTINEL__=1 -DBROKEN_SETRESGID"
 	LD=$CC # Needed to link the binaries
 }
 
-termux_step_post_configure() {
-	# We need to remove this file before installing, since otherwise the
-	# install leaves it alone which means no updated timestamps.
-	rm -Rf $TERMUX_PREFIX/etc/moduli
-}
-
 termux_step_post_make_install() {
 	echo -e "PrintMotd yes\nPasswordAuthentication yes\nSubsystem sftp $TERMUX_PREFIX/libexec/sftp-server" > $TERMUX_PREFIX/etc/ssh/sshd_config
-	printf "SendEnv LANG\n" > $TERMUX_PREFIX/etc/ssh/ssh_config
-	install -Dm700 $TERMUX_PKG_BUILDER_DIR/source-ssh-agent.sh $TERMUX_PREFIX/bin/source-ssh-agent
-	install -Dm700 $TERMUX_PKG_BUILDER_DIR/ssh-with-agent.sh $TERMUX_PREFIX/bin/ssha
-	install -Dm700 $TERMUX_PKG_BUILDER_DIR/sftp-with-agent.sh $TERMUX_PREFIX/bin/sftpa
-	install -Dm700 $TERMUX_PKG_BUILDER_DIR/scp-with-agent.sh $TERMUX_PREFIX/bin/scpa
+	printf "SendEnv LANG\n" > $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/etc/ssh/ssh_config
+	install -Dm700 $TERMUX_PKG_BUILDER_DIR/source-ssh-agent.sh $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin/source-ssh-agent
+	install -Dm700 $TERMUX_PKG_BUILDER_DIR/ssh-with-agent.sh $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin/ssha
+	install -Dm700 $TERMUX_PKG_BUILDER_DIR/sftp-with-agent.sh $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin/sftpa
+	install -Dm700 $TERMUX_PKG_BUILDER_DIR/scp-with-agent.sh $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin/scpa
 
 	# Install ssh-copy-id:
 	sed -e "s|@TERMUX_PREFIX@|${TERMUX_PREFIX}|g" \
 		$TERMUX_PKG_BUILDER_DIR/ssh-copy-id.sh \
-		> $TERMUX_PREFIX/bin/ssh-copy-id
-	chmod +x $TERMUX_PREFIX/bin/ssh-copy-id
+		> $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin/ssh-copy-id
+	chmod +x $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin/ssh-copy-id
 
-	mkdir -p $TERMUX_PREFIX/var/run
-	echo "OpenSSH needs this folder to put sshd.pid in" >> $TERMUX_PREFIX/var/run/README.openssh
+	mkdir -p $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/var/run
+	echo "OpenSSH needs this folder to put sshd.pid in" >> $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/var/run/README.openssh
 
-	mkdir -p $TERMUX_PREFIX/etc/ssh/
-	cp $TERMUX_PKG_SRCDIR/moduli $TERMUX_PREFIX/etc/ssh/moduli
+	mkdir -p $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/etc/ssh/
+	cp $TERMUX_PKG_SRCDIR/moduli $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/etc/ssh/moduli
 }
 
 termux_step_post_massage() {

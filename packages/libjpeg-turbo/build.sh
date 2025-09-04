@@ -3,9 +3,22 @@ TERMUX_PKG_DESCRIPTION="Library for reading and writing JPEG image files"
 TERMUX_PKG_LICENSE="IJG, BSD 3-Clause, ZLIB"
 TERMUX_PKG_LICENSE_FILE="README.ijg, LICENSE.md"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION=2.1.3
+TERMUX_PKG_VERSION=3.0.0
 TERMUX_PKG_SRCURL=https://downloads.sourceforge.net/project/libjpeg-turbo/${TERMUX_PKG_VERSION}/libjpeg-turbo-${TERMUX_PKG_VERSION}.tar.gz
-TERMUX_PKG_SHA256=467b310903832b033fe56cd37720d1b73a6a3bd0171dbf6ff0b620385f4f76d0
+TERMUX_PKG_SHA256=c77c65fcce3d33417b2e90432e7a0eb05f59a7fff884022a9d931775d583bfaa
 TERMUX_PKG_BREAKS="libjpeg-turbo-dev"
 TERMUX_PKG_REPLACES="libjpeg-turbo-dev"
 TERMUX_PKG_EXTRA_CONFIGURE_ARGS="-DWITH_JPEG8=1"
+
+termux_step_pre_configure() {
+	# SOVERSION suffix is needed for SONAME of shared libs to avoid conflict
+	# with system ones (in /system/lib64 or /system/lib):
+	TERMUX_PKG_EXTRA_CONFIGURE_ARGS+=" -DCMAKE_SYSTEM_NAME=Linux"
+}
+
+termux_step_post_massage() {
+	# Check if SONAME is properly set:
+	if ! readelf -d lib/libjpeg.so | grep -q '(SONAME).*\[libjpeg\.so\.'; then
+		termux_error_exit "SONAME for libjpeg.so is not properly set."
+	fi
+}

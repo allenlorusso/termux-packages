@@ -1,23 +1,26 @@
---- ../makefile.orig	2022-02-04 07:15:35.023914372 +0000
-+++ ./makefile	2022-02-04 07:16:53.153727804 +0000
-@@ -3,9 +3,9 @@
+--- ../jhead-3.08/makefile	2023-06-06 16:08:43.000000000 +0000
++++ ./makefile	2023-07-14 09:38:54.030296111 +0000
+@@ -1,17 +1,17 @@
  #--------------------------------
- OBJ=.
+ # jhead makefile for Unix
+ #--------------------------------
+-PREFIX=$(DESTDIR)/usr/local
+-BINDIR=$(PREFIX)/bin
+-DOCDIR=$(PREFIX)/share/doc/jhead
+-MANDIR=$(PREFIX)/share/man/man1
++PREFIX?=/usr/local
++BINDIR=$(DESTDIR)$(PREFIX)/bin
++DOCDIR=$(DESTDIR)$(PREFIX)/share/doc/jhead
++MANDIR=$(DESTDIR)$(PREFIX)/share/man/man1
+ OBJ=obj
  SRC=.
--CPPFLAGS:=$(shell dpkg-buildflags --get CPPFLAGS)
+ 
+ DPKG_BUILDFLAGS := $(shell command -v dpkg-buildflags 2> /dev/null)
+ ifdef DPKG_BUILDFLAGS
 -CFLAGS:=$(shell dpkg-buildflags --get CFLAGS)
 -LDFLAGS:=$(shell dpkg-buildflags --get LDFLAGS)
-+CPPFLAGS?=$(shell dpkg-buildflags --get CPPFLAGS)
 +CFLAGS?=$(shell dpkg-buildflags --get CFLAGS)
 +LDFLAGS?=$(shell dpkg-buildflags --get LDFLAGS)
+ endif
  
- all: jhead
- 
-@@ -22,4 +22,6 @@
- 	rm -f $(objs) jhead
- 
- install:
--	cp jhead ${DESTDIR}/usr/bin/
-+	install -Dm700 jhead ${DESTDIR}$(PREFIX)/bin/
-+	mkdir -p ${DESTDIR}$(PREFIX)/share/man/man1/
-+	install -m600 jhead.1 ${DESTDIR}$(PREFIX)/share/man/man1/
+ # To enable electric fence, set ELECTRIC_FENCE=1

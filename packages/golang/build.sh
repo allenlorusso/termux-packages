@@ -2,12 +2,14 @@ TERMUX_PKG_HOMEPAGE=https://golang.org/
 TERMUX_PKG_DESCRIPTION="Go programming language compiler"
 TERMUX_PKG_LICENSE="BSD 3-Clause"
 TERMUX_PKG_MAINTAINER="@termux"
-_MAJOR_VERSION=1.18.2
+_MAJOR_VERSION=1.20
 # Use the ~ deb versioning construct in the future:
-TERMUX_PKG_VERSION=3:${_MAJOR_VERSION}
-TERMUX_PKG_SRCURL=https://storage.googleapis.com/golang/go${_MAJOR_VERSION}.src.tar.gz
-TERMUX_PKG_SHA256=2c44d03ea2c34092137ab919ba602f2c261a038d08eb468528a3f3a28e5667e2
+TERMUX_PKG_VERSION=3:${_MAJOR_VERSION}.5
+TERMUX_PKG_SRCURL=https://storage.googleapis.com/golang/go${TERMUX_PKG_VERSION#*:}.src.tar.gz
+TERMUX_PKG_SHA256=9a15c133ba2cfafe79652f4815b62e7cfc267f68df1b9454c6ab2a3ca8b96a88
 TERMUX_PKG_DEPENDS="clang"
+TERMUX_PKG_ANTI_BUILD_DEPENDS="clang"
+TERMUX_PKG_RECOMMENDS="resolv-conf"
 TERMUX_PKG_NO_STATICSPLIT=true
 
 termux_step_post_get_source() {
@@ -18,7 +20,7 @@ termux_step_make_install() {
 	termux_setup_golang
 
 	TERMUX_GOLANG_DIRNAME=${GOOS}_$GOARCH
-	TERMUX_GODIR=$TERMUX_PREFIX/lib/go
+	TERMUX_GODIR=$TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/lib/go
 	local LINKER=/system/bin/linker
 	if [ "${TERMUX_ARCH}" == "x86_64" ] || [ "${TERMUX_ARCH}" == "aarch64" ]; then
 		LINKER+=64
@@ -38,7 +40,7 @@ termux_step_make_install() {
 
 	cd ..
 	rm -Rf $TERMUX_GODIR
-	mkdir -p $TERMUX_GODIR/{bin,src,doc,lib,pkg/tool/$TERMUX_GOLANG_DIRNAME,pkg/include,pkg/${TERMUX_GOLANG_DIRNAME}}
+	mkdir -p $TERMUX_GODIR/{bin,src,doc,lib,pkg/tool/$TERMUX_GOLANG_DIRNAME,pkg/include}
 	cp bin/$TERMUX_GOLANG_DIRNAME/{go,gofmt} $TERMUX_GODIR/bin/
 	ln -sfr $TERMUX_GODIR/bin/go $TERMUX_PREFIX/bin/go
 	ln -sfr $TERMUX_GODIR/bin/gofmt $TERMUX_PREFIX/bin/gofmt
@@ -48,7 +50,6 @@ termux_step_make_install() {
 	cp -Rf doc/* $TERMUX_GODIR/doc/
 	cp pkg/include/* $TERMUX_GODIR/pkg/include/
 	cp -Rf lib/* $TERMUX_GODIR/lib
-	cp -Rf pkg/${TERMUX_GOLANG_DIRNAME}/* $TERMUX_GODIR/pkg/${TERMUX_GOLANG_DIRNAME}/
 	cp -Rf misc/ $TERMUX_GODIR/
 }
 

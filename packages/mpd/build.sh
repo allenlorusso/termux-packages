@@ -2,11 +2,11 @@ TERMUX_PKG_HOMEPAGE=https://www.musicpd.org
 TERMUX_PKG_DESCRIPTION="Music player daemon"
 TERMUX_PKG_LICENSE="GPL-2.0"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION="0.23.7"
+TERMUX_PKG_VERSION="0.23.13"
 TERMUX_PKG_REVISION=1
 TERMUX_PKG_SRCURL=https://github.com/MusicPlayerDaemon/MPD/archive/v$TERMUX_PKG_VERSION.tar.gz
-TERMUX_PKG_SHA256=00b6ff07fe3e03c9b7f2743cea31fccdccbf761530258597d6b50e2bc635c418
-TERMUX_PKG_DEPENDS="dbus, ffmpeg, game-music-emu, libao, libbz2, libc++, libcurl, libexpat, libflac, libicu, libid3tag, libmad, libmp3lame, libmpdclient, libnfs, libogg, libopus, libsndfile, libsoxr, libsqlite, libvorbis, openal-soft, pulseaudio, zlib"
+TERMUX_PKG_SHA256=c002fd15033d791c8ac3dcc009b728b0e8440ed483ba56e3ff8964587fe9f97d
+TERMUX_PKG_DEPENDS="chromaprint, dbus, ffmpeg, game-music-emu, libao, libbz2, libc++, libcurl, libexpat, libflac, libicu, libid3tag, libmad, libmp3lame, libmpdclient, libnfs, libogg, libopus, libsamplerate, libsndfile, libsoxr, libsqlite, libvorbis, openal-soft, pcre2, pulseaudio, yajl, zlib"
 TERMUX_PKG_BUILD_DEPENDS="boost, boost-headers, libiconv"
 TERMUX_PKG_EXTRA_CONFIGURE_ARGS="
 -Dalsa=disabled
@@ -26,21 +26,15 @@ TERMUX_PKG_AUTO_UPDATE=true
 TERMUX_PKG_UPDATE_TAG_TYPE="newest-tag"
 
 termux_step_pre_configure() {
-	# Certain packages are not safe to build on device because their
-	# build.sh script deletes specific files in $TERMUX_PREFIX.
-	if $TERMUX_ON_DEVICE_BUILD; then
-		termux_error_exit "Package '$TERMUX_PKG_NAME' is not safe for on-device builds."
-	fi
-
 	CXXFLAGS+=" -DTERMUX -UANDROID"
 	LDFLAGS+=" -lOpenSLES"
-	rm -f $TERMUX_PREFIX/etc/mpd.conf
 
 	export BOOST_ROOT=$TERMUX_PREFIX
 }
 
 termux_step_post_make_install() {
-	install -Dm600 $TERMUX_PKG_SRCDIR/doc/mpdconf.example $TERMUX_PREFIX/etc/mpd.conf
+	install -Dm600 $TERMUX_PKG_SRCDIR/doc/mpdconf.example \
+		$TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/etc/mpd.conf
 }
 
 termux_step_create_debscripts() {

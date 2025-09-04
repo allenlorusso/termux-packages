@@ -2,15 +2,17 @@ TERMUX_PKG_HOMEPAGE=https://docker.com
 TERMUX_PKG_DESCRIPTION="Set of products that use OS-level virtualization to deliver software in packages called containers."
 TERMUX_PKG_LICENSE="Apache-2.0"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION=20.10.14
-LIBNETWORK_COMMIT=9db86fb7b8d62a276cb784bf9c4520bf8187dd19
-DOCKER_GITCOMMIT=a224086
-TERMUX_PKG_SRCURL=(https://github.com/moby/moby/archive/v${TERMUX_PKG_VERSION}.tar.gz
-                   https://github.com/docker/cli/archive/v${TERMUX_PKG_VERSION}.tar.gz
+# v20.10.x is the last version confirmed to work.
+# Do not update it further unless you tested it on your device.
+TERMUX_PKG_VERSION=1:20.10.24
+LIBNETWORK_COMMIT=0d7f33e190f5c52414e18d7d76310554b704ba9c
+DOCKER_GITCOMMIT=297e128
+TERMUX_PKG_SRCURL=(https://github.com/moby/moby/archive/v${TERMUX_PKG_VERSION:2}.tar.gz
+                   https://github.com/docker/cli/archive/v${TERMUX_PKG_VERSION:2}.tar.gz
                    https://github.com/moby/libnetwork/archive/${LIBNETWORK_COMMIT}.tar.gz)
-TERMUX_PKG_SHA256=(dbe1ae342351108b7b30232c4bce0559c81ad9fb6c978d7c8425d6aa53e476c1
-                   bda289b27b18675d6a6ff07568453768fe68c16c27b5e52724e46896d5464a55
-                   0a670e88246682eade0cf403b52568b2ee98f3ab27af11ca3b4a7bc96a460d3c)
+TERMUX_PKG_SHA256=(5c586d9f352bbe3a16bce27dd4856baa0ef02de58433bb3e1af9976c04c7eaae
+                   3ffc8924756da21b0fd2b735540003fb3e3ba8602ceffeba40010b34aec22b5b
+                   45bd02e7c93280e2e4c1779adbfb73037a247f0efd3c573524676f3eda2b7298)
 TERMUX_PKG_DEPENDS="containerd, libdevmapper"
 TERMUX_PKG_CONFFILES="etc/docker/daemon.json"
 TERMUX_PKG_BUILD_IN_SRC=true

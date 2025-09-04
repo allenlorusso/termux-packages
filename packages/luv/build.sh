@@ -2,9 +2,9 @@ TERMUX_PKG_HOMEPAGE=https://github.com/luvit/luv
 TERMUX_PKG_DESCRIPTION="Bare libuv bindings for lua"
 TERMUX_PKG_LICENSE="Apache-2.0"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION=1.43.0-0
+TERMUX_PKG_VERSION="1.45.0-0"
 TERMUX_PKG_SRCURL=https://github.com/luvit/luv/releases/download/$TERMUX_PKG_VERSION/luv-$TERMUX_PKG_VERSION.tar.gz
-TERMUX_PKG_SHA256=567a6f3dcdcf8a9b54ddc57ffef89d1e950d72832b85ee81c8c83a9d4e0e9de2
+TERMUX_PKG_SHA256=fa6c46fb09f88320afa7f88017efd7b0d2b3a0158c5ba5b6851340b0332a2b81
 TERMUX_PKG_AUTO_UPDATE=true
 TERMUX_PKG_DEPENDS="libluajit, libuv"
 TERMUX_PKG_EXTRA_CONFIGURE_ARGS="
@@ -16,6 +16,18 @@ TERMUX_PKG_EXTRA_CONFIGURE_ARGS="
 -DWITH_LUA_ENGINE=LuaJit
 -DWITH_SHARED_LIBUV=ON
 "
+
+termux_step_post_get_source() {
+	# Do not forget to bump revision of reverse dependencies and rebuild them
+	# after SOVERSION is changed.
+	local _SOVERSION=1
+
+	local v=$(sed -En 's/^set\(LUV_VERSION_MAJOR\s+([0-9]+).*/\1/p' \
+			CMakeLists.txt)
+	if [ "${v}" != "${_SOVERSION}" ]; then
+		termux_error_exit "SOVERSION guard check failed."
+	fi
+}
 
 termux_step_pre_configure() {
 	export LDFLAGS+=" -L$TERMUX_PREFIX/lib/lua/5.1"

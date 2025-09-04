@@ -18,7 +18,8 @@ PACKAGES+=" asciidoctor"
 PACKAGES+=" autoconf"
 PACKAGES+=" automake"
 PACKAGES+=" bc"
-PACKAGES+=" bison"
+PACKAGES+=" byacc"
+PACKAGES+=" bsdtar"                     # Needed to create pacman packages
 PACKAGES+=" cmake"
 PACKAGES+=" ed"
 PACKAGES+=" flex"
@@ -35,10 +36,31 @@ PACKAGES+=" perl"
 PACKAGES+=" pkg-config"
 PACKAGES+=" protobuf"
 PACKAGES+=" python2"
+PACKAGES+=" re2c"                       # Needed by kphp-timelib
 PACKAGES+=" rust"
+PACKAGES+=" scdoc"
 PACKAGES+=" texinfo"
+PACKAGES+=" uuid-utils"
 PACKAGES+=" valac"
+PACKAGES+=" xmlto"                      # Needed by git's manpage generation
+PACKAGES+=" zip"
 
-apt update
-apt dist-upgrade -y
-apt install -y $PACKAGES
+# Definition of a package manager
+. $(dirname "$(realpath "$0")")/properties.sh
+source "$TERMUX_PREFIX/bin/termux-setup-package-manager" || true
+
+if [ "$TERMUX_APP_PACKAGE_MANAGER" = "apt" ]; then
+	apt update
+	apt dist-upgrade -y
+	apt install -y $PACKAGES
+elif [ "$TERMUX_APP_PACKAGE_MANAGER" = "pacman" ]; then
+	pacman -Syu $PACKAGES --needed --noconfirm
+else
+	echo "Error: no package manager defined"
+	exit 1
+fi
+
+PYTHON_PACKAGES=""
+PYTHON_PACKAGES+=" sphinx==1.8.5"		# Needed for libllvm doc build. Newer version fails with "unexpected indentation" errors
+
+pip install $PYTHON_PACKAGES

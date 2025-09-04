@@ -2,9 +2,9 @@ TERMUX_PKG_HOMEPAGE=https://gohugo.io/
 TERMUX_PKG_DESCRIPTION="A fast and flexible static site generator"
 TERMUX_PKG_LICENSE="Apache-2.0"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION="0.99.1"
+TERMUX_PKG_VERSION="0.115.3"
 TERMUX_PKG_SRCURL=https://github.com/gohugoio/hugo/archive/v$TERMUX_PKG_VERSION.tar.gz
-TERMUX_PKG_SHA256=487e5e3fe63176f554344822c30375c9d948fcc7c669424f7557e9089f695c3d
+TERMUX_PKG_SHA256=1c6b089306c22325f3b2a43c69ba878d63c3ca472f07365c99adc1b0e45624d9
 TERMUX_PKG_AUTO_UPDATE=true
 TERMUX_PKG_DEPENDS="libc++"
 
@@ -14,7 +14,7 @@ termux_step_make() {
 
 	cd $TERMUX_PKG_SRCDIR
 	go build \
-		-o "$TERMUX_PREFIX/bin/hugo" \
+		-o "$TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin/hugo" \
 		-tags "linux extended" \
 		main.go
 		# "linux" tag should not be necessary
@@ -33,12 +33,12 @@ termux_step_make() {
 }
 
 termux_step_make_install() {
-	mkdir -p $TERMUX_PREFIX/share/{bash-completion/completions,zsh/site-functions,fish/vendor_completions.d,man/man1}
+	mkdir -p $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/{bash-completion/completions,zsh/site-functions,fish/vendor_completions.d,man/man1}
 
-	$TERMUX_PKG_BUILDDIR/hugo completion bash > $TERMUX_PREFIX/share/bash-completion/completions/hugo
-	$TERMUX_PKG_BUILDDIR/hugo completion zsh > $TERMUX_PREFIX/share/zsh/site-functions/_hugo
-	$TERMUX_PKG_BUILDDIR/hugo completion fish > $TERMUX_PREFIX/share/fish/vendor_completions.d/hugo.fish
+	$TERMUX_PKG_BUILDDIR/hugo completion bash > $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/bash-completion/completions/hugo
+	$TERMUX_PKG_BUILDDIR/hugo completion zsh > $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/zsh/site-functions/_hugo
+	$TERMUX_PKG_BUILDDIR/hugo completion fish > $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/fish/vendor_completions.d/hugo.fish
 
 	$TERMUX_PKG_BUILDDIR/hugo gen man \
-		--dir=$TERMUX_PREFIX/share/man/man1/
+		--dir=$TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/man/man1/
 }

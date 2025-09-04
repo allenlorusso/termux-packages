@@ -3,6 +3,7 @@ TERMUX_PKG_DESCRIPTION="A very simple note taking cli app"
 TERMUX_PKG_LICENSE="BSD 2-Clause"
 TERMUX_PKG_MAINTAINER="@termux"
 TERMUX_PKG_VERSION=1.0.0
+TERMUX_PKG_REVISION=2
 TERMUX_PKG_SRCURL=https://github.com/basbossink/sun/archive/refs/tags/v${TERMUX_PKG_VERSION}.tar.gz
 TERMUX_PKG_SHA256=f0c90b8796caa66662dd82790449ca844708e20b39f7e81ef7f1cbce211d1412
 TERMUX_PKG_AUTO_UPDATE=true
@@ -19,6 +20,6 @@ termux_step_make() {
 }
 
 termux_step_make_install() {
-	install -Dm700 -t $TERMUX_PREFIX/bin \
-		${TERMUX_PKG_BUILDDIR}/src/github.com/basbossink/sun/sun
+	install -Dm700 -t $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin \
+	        src/github.com/basbossink/sun/sun
 }

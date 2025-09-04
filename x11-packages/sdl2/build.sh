@@ -2,15 +2,16 @@ TERMUX_PKG_HOMEPAGE=https://www.libsdl.org
 TERMUX_PKG_DESCRIPTION="A library for portable low-level access to a video framebuffer, audio output, mouse, and keyboard (version 2)"
 TERMUX_PKG_LICENSE="ZLIB"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION=2.0.20
-TERMUX_PKG_REVISION=2
+TERMUX_PKG_VERSION=2.28.1
 TERMUX_PKG_SRCURL=https://www.libsdl.org/release/SDL2-${TERMUX_PKG_VERSION}.tar.gz
-TERMUX_PKG_SHA256=c56aba1d7b5b0e7e999e4a7698c70b63a3394ff9704b5f6e1c57e0c16f04dd06
-TERMUX_PKG_DEPENDS="libandroid-glob, libflac, libogg, libsndfile, libvorbis, libx11, libxau, libxcb, libxcursor, libxdmcp, libxext, libxfixes, libxi, libxinerama, libxrandr, libxrender, libxss, libxxf86vm, pulseaudio"
-TERMUX_PKG_BUILD_DEPENDS="mesa"
-TERMUX_PKG_RECOMMENDS="mesa"
+TERMUX_PKG_SHA256=4977ceba5c0054dbe6c2f114641aced43ce3bf2b41ea64b6a372d6ba129cb15d
+TERMUX_PKG_DEPENDS="libx11, libxcursor, libxext, libxfixes, libxi, libxrandr, libxss, pulseaudio"
+TERMUX_PKG_BUILD_DEPENDS="opengl"
+TERMUX_PKG_RECOMMENDS="opengl"
 TERMUX_PKG_CONFLICTS="libsdl2"
 TERMUX_PKG_REPLACES="libsdl2"
+
+TERMUX_PKG_AUTO_UPDATE=true
 
 TERMUX_PKG_EXTRA_CONFIGURE_ARGS="
 --x-includes=${TERMUX_PREFIX}/include
@@ -33,6 +34,7 @@ TERMUX_PKG_EXTRA_CONFIGURE_ARGS="
 --disable-video-vivante
 --disable-video-cocoa
 --disable-render-metal
+--disable-video-kmsdrm
 --enable-video-opengl
 --disable-video-opengles
 --disable-video-opengles2
@@ -48,6 +50,17 @@ TERMUX_PKG_EXTRA_CONFIGURE_ARGS="
 --disable-render-d3d
 "
 
+termux_step_post_get_source() {
+	# Do not forget to bump revision of reverse dependencies and rebuild them
+	# after SOVERSION is changed.
+	local _SOVERSION=0
+
+	local v=$(sed -En 's/^LT_MAJOR=([0-9]+).*/\1/p' configure.ac)
+	if [ "${v}" != "${_SOVERSION}" ]; then
+		termux_error_exit "SOVERSION guard check failed."
+	fi
+}
+
 termux_step_pre_configure() {
 	rm -rf "$TERMUX_PKG_SRCDIR"/Xcode-iOS
 	find "$TERMUX_PKG_SRCDIR" -type f | \
@@ -57,11 +70,10 @@ termux_step_pre_configure() {
 }
 
 termux_step_post_massage() {
+	# ld(1)ing with `-lSDL2` won't work without this:
+	# https://github.com/termux/x11-packages/issues/633
 	cd ${TERMUX_PKG_MASSAGEDIR}/${TERMUX_PREFIX}/lib || exit 1
 	if [ ! -e "./libSDL2.so" ]; then
 		ln -sf libSDL2-2.0.so libSDL2.so
-	fi
-	if [ ! -e "./libSDL2-2.0.so.0" ]; then
-		ln -sf libSDL2-2.0.so libSDL2-2.0.so.0
 	fi
 }

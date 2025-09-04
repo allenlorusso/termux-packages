@@ -4,6 +4,7 @@ TERMUX_PKG_LICENSE="BSD 2-Clause"
 TERMUX_PKG_MAINTAINER="@termux"
 TERMUX_PKG_VERSION=0.3
 TERMUX_PKG_SKIP_SRC_EXTRACT=true
+TERMUX_PKG_DEPENDS="libc++"
 TERMUX_PKG_BUILD_IN_SRC=true
 
 termux_step_make() {
@@ -14,7 +15,7 @@ termux_step_make() {
 }
 
 termux_step_make_install() {
-	install -Dm600 $TERMUX_PKG_BUILDER_DIR/posix_spawn.h $TERMUX_PREFIX/include/spawn.h
-	install -Dm600 libandroid-spawn.a $TERMUX_PREFIX/lib/libandroid-spawn.a
-	install -Dm600 libandroid-spawn.so $TERMUX_PREFIX/lib/libandroid-spawn.so
+	install -Dm600 $TERMUX_PKG_BUILDER_DIR/posix_spawn.h $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/include/spawn.h
+	install -Dm600 libandroid-spawn.a $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/lib/libandroid-spawn.a
+	install -Dm600 libandroid-spawn.so $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/lib/libandroid-spawn.so
 }

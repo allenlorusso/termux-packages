@@ -6,8 +6,23 @@ termux_step_massage() {
 	# Remove lib/charset.alias which is installed by gettext-using packages:
 	rm -f lib/charset.alias
 
+	# Remove cache file created by update-desktop-database:
+	rm -f share/applications/mimeinfo.cache
+
+	# Remove cache file created by glib-compile-schemas:
+	rm -f share/glib-2.0/schemas/gschemas.compiled
+
+	# Remove cache file created by gtk-update-icon-cache:
+	rm -f share/icons/hicolor/icon-theme.cache
+
 	# Remove locale files we're not interested in::
 	rm -Rf share/locale
+
+	# `update-mime-database` updates NOT ONLY "$PREFIX/share/mime/mime.cache".
+	# Simply removing this specific file does not solve the issue.
+	if [ -e "share/mime/mime.cache" ]; then
+		termux_error_exit "MIME cache found in package. Please disable \`update-mime-database\`."
+	fi
 
 	# Remove old kept libraries (readline):
 	find . -name '*.old' -print0 | xargs -0 -r rm -f
@@ -18,7 +33,7 @@ termux_step_massage() {
 	# Remove world permissions and make sure that user still have read-write permissions.
 	chmod -Rf u+rw,g-rwx,o-rwx . || true
 
-	if [ "$TERMUX_DEBUG_BUILD" = "false" ]; then
+	if [ "$TERMUX_PKG_NO_STRIP" != "true" ] && [ "$TERMUX_DEBUG_BUILD" = "false" ]; then
 		# Strip binaries. file(1) may fail for certain unusual files, so disable pipefail.
 		set +e +o pipefail
 		find . \( -path "./bin/*" -o -path "./lib/*" -o -path "./libexec/*" \) -type f |
@@ -29,15 +44,13 @@ termux_step_massage() {
 
 	if [ "$TERMUX_PKG_NO_ELF_CLEANER" != "true" ]; then
 		# Remove entries unsupported by Android's linker:
-		find . \( -path "./bin/*" -o -path "./lib/*" -o -path "./libexec/*" -o -path "./opt/*" \) -type f -print0 | xargs -r -0 "$TERMUX_ELF_CLEANER"
+		find . \( -path "./bin/*" -o -path "./lib/*" -o -path "./libexec/*" -o -path "./opt/*" \) -type f -print0 | xargs -r -0 \
+			"$TERMUX_ELF_CLEANER" --api-level $TERMUX_PKG_API_LEVEL
 	fi
 
 	if [ "$TERMUX_PKG_NO_SHEBANG_FIX" != "true" ]; then
 		# Fix shebang paths:
-		while IFS= read -r -d '' file; do
-			head -c 100 "$file" | grep -E "^#\!.*\\/bin\\/.*" | grep -q -E -v "^#\! ?\\/system" &&
-				sed --follow-symlinks -i -E "1 s@^#\!(.*)/bin/(.*)@#\!$TERMUX_PREFIX/bin/\2@" "$file"
-		done < <(find -L . -type f -print0)
+	        find -L . -type f -exec "$TERMUX_FIX_SHEBANG" {} +
 	fi
 
 	# Delete the info directory file.
@@ -69,8 +82,12 @@ termux_step_massage() {
 	# Check so files were actually installed. Exclude
 	# share/doc/$TERMUX_PKG_NAME/ as a license file is always
 	# installed there.
-	if [ "$(find . -type f -not -path "./share/doc/$TERMUX_PKG_NAME/*")" = "" ]; then
-		termux_error_exit "No files in package. Maybe you need to run autoreconf -fi before configuring?"
+	if [ "$(find . -path "./share/doc/$TERMUX_PKG_NAME" -prune -o -type f -print | head -n1)" = "" ]; then
+		if [ -f "$TERMUX_PKG_SRCDIR"/configure.ac -o -f "$TERMUX_PKG_SRCDIR"/configure.in ]; then
+			termux_error_exit "No files in package. Maybe you need to run autoreconf -fi before configuring."
+		else
+			termux_error_exit "No files in package."
+		fi
 	fi
 
 	local HARDLINKS
@@ -79,24 +96,41 @@ termux_step_massage() {
 		termux_error_exit "Package contains hard links: $HARDLINKS"
 	fi
 
-	# Check so that package is not affected by https://github.com/android/ndk/issues/1614
-	SYMBOLS="$(readelf -s $($TERMUX_HOST_PLATFORM-clang -print-libgcc-file-name) | grep "FUNC    GLOBAL HIDDEN" | awk '{print $8}')"
-	# Also check for unresolved symbols defined in libandroid-* (#9944)
-	SYMBOLS+=" $(echo libandroid_{sem_{open,close,unlink},shm{ctl,get,at,dt}})"
-	LIBRARIES=""
-	if [ -d "lib" ]; then
-		LIBRARIES="$(find lib -name "*.so")"
+	# Check for directory "$PREFIX/man" which indicates packaging error.
+	if [ -d "./man" ]; then
+		termux_error_exit "Package contains directory \"\$PREFIX/man\" ($TERMUX_PREFIX/man). Use \"\$PREFIX/share/man\" ($TERMUX_PREFIX/share/man) instead."
 	fi
-	for lib in $LIBRARIES; do
-		for sym in $SYMBOLS; do
-			if ! readelf -h $lib &> /dev/null; then
+
+	# Check for directory "$PREFIX/$PREFIX" which almost always indicates
+	# packaging error.
+	if [ -d "./${TERMUX_PREFIX#/}" ]; then
+		termux_error_exit "Package contains directory \"\$PREFIX/\$PREFIX\" ($TERMUX_PREFIX/${TERMUX_PREFIX#/})"
+	fi
+
+	# Check for Debianish Python directory which indicates packaging error.
+	local _python_deb_install_layout_dir="lib/python3/dist-packages"
+	if [ -d "./${_python_deb_install_layout_dir}" ]; then
+		termux_error_exit "Package contains directory \"\$PREFIX/${_python_deb_install_layout_dir}\" ($TERMUX_PREFIX/${_python_deb_install_layout_dir})"
+	fi
+
+	# Check so that package is not affected by
+	# https://github.com/android/ndk/issues/1614, or
+	# https://github.com/termux/termux-packages/issues/9944
+	if [ -d "lib" ]; then
+		SYMBOLS="$($READELF -s $($TERMUX_HOST_PLATFORM-clang -print-libgcc-file-name) | grep "FUNC    GLOBAL HIDDEN" | awk '{print $8}')"
+		SYMBOLS+=" $(echo libandroid_{sem_{open,close,unlink},shm{ctl,get,at,dt}})"
+		SYMBOLS+=" $(echo backtrace{,_symbols{,_fd}})"
+		SYMBOLS+=" posix_spawn posix_spawnp"
+		grep_pattern="$(create_grep_pattern $SYMBOLS)"
+		for lib in $(find lib -name "*.so"); do
+			if ! $READELF -h "$lib" &> /dev/null; then
 				continue
 			fi
-			if readelf -s $lib | egrep 'NOTYPE[[:space:]]+GLOBAL[[:space:]]+DEFAULT[[:space:]]+UND[[:space:]]+'$sym'$' &> /dev/null; then
-				termux_error_exit "$lib contains undefined symbol $sym"
+			if $READELF -s "$lib" | egrep "${grep_pattern}" &> /dev/null; then
+				termux_error_exit "$lib contains undefined symbols:\n$($READELF -s "$lib" | egrep "${grep_pattern}")"
 			fi
 		done
-	done
+	fi
 
 	if [ "$TERMUX_PACKAGE_FORMAT" = "debian" ]; then
 		termux_create_debian_subpackages
@@ -104,11 +138,21 @@ termux_step_massage() {
 		termux_create_pacman_subpackages
 	fi
 
-	# Remove unnecessary files in haskell pacakges:
-	if [[ "${TERMUX_PKG_NAME}" != "ghc-libs" ]] && [[ "${TERMUX_PKG_NAME}" != "ghc" ]]; then
-		test -d ./lib/ghc-* && rm -rf ./lib/ghc-* 2>/dev/null # Remove full ghc-* dir since cross compiler installs packages in "./lib/${TERMUX_ARCH}-android-ghc-X.Y.Z"
+	# Remove unnecessary files in haskell packages:
+	if ! [[ $TERMUX_PKG_NAME =~ ghc|ghc-libs ]]; then
+		test -f ./lib/ghc-*/settings && rm -rf ./lib/ghc-*/settings
 	fi
 
 	# .. remove empty directories (NOTE: keep this last):
 	find . -type d -empty -delete
+}
+
+# Local function called by termux_step_massage
+create_grep_pattern() {
+	symbol_type='NOTYPE[[:space:]]+GLOBAL[[:space:]]+DEFAULT[[:space:]]+UND[[:space:]]+'
+	echo -n "$symbol_type$1"'$'
+	shift 1
+	for arg in "$@"; do
+		echo -n "|$symbol_type$arg"'$'
+	done
 }

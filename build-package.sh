@@ -1,30 +1,36 @@
 #!/bin/bash
 # shellcheck disable=SC1117
 
-set -e -o pipefail -u
-
-SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct 2>/dev/null || date "+%s")
-export SOURCE_DATE_EPOCH
-
+# Setting the TMPDIR variable
 : "${TMPDIR:=/tmp}"
 export TMPDIR
 
-if [ "$(uname -o)" = "Android" ] || [ -e "/system/bin/app_process" ]; then
-	if [ "$(id -u)" = "0" ]; then
-		echo "On-device execution of this script as root is disabled."
-		exit 1
-	fi
-
-	# This variable tells all parts of build system that build
-	# is performed on device.
-	export TERMUX_ON_DEVICE_BUILD=true
+# Set the build-package.sh call depth
+# If its the root call, then create a file to store the list of packages and their dependencies
+# that have been compiled at any instant by recursive calls to build-package.sh
+if [[ ! "$TERMUX_BUILD_PACKAGE_CALL_DEPTH" =~ ^[0-9]+$ ]]; then
+	export TERMUX_BUILD_PACKAGE_CALL_DEPTH=0
+	export TERMUX_BUILD_PACKAGE_CALL_BUILT_PACKAGES_LIST_FILE_PATH="${TMPDIR}/build-package-call-built-packages-list-$(date +"%Y-%m-%d-%H.%M.%S.")$((RANDOM%1000))"
+	echo -n " " > "$TERMUX_BUILD_PACKAGE_CALL_BUILT_PACKAGES_LIST_FILE_PATH"
 else
-	export TERMUX_ON_DEVICE_BUILD=false
+	export TERMUX_BUILD_PACKAGE_CALL_DEPTH=$((TERMUX_BUILD_PACKAGE_CALL_DEPTH+1))
 fi
+
+set -e -o pipefail -u
 
 cd "$(realpath "$(dirname "$0")")"
 TERMUX_SCRIPTDIR=$(pwd)
 export TERMUX_SCRIPTDIR
+
+# Store pid of current process in a file for docker__run_docker_exec_trap
+source "$TERMUX_SCRIPTDIR/scripts/utils/docker/docker.sh"; docker__create_docker_exec_pid_file
+
+# Functions for working with packages
+source "$TERMUX_SCRIPTDIR/scripts/utils/package/package.sh"
+
+SOURCE_DATE_EPOCH=$(git log -1 --pretty=%ct 2>/dev/null || date "+%s")
+export SOURCE_DATE_EPOCH
+
 
 # Automatically enable offline set of sources and build tools.
 # Offline termux-packages bundle can be created by executing
@@ -41,6 +47,19 @@ fi
 
 export TERMUX_PACKAGES_DIRECTORIES=$(jq --raw-output 'keys | .[]' ${TERMUX_SCRIPTDIR}/repo.json)
 
+if [ "$(uname -o)" = "Android" ] || [ -e "/system/bin/app_process" ]; then
+	if [ "$(id -u)" = "0" ]; then
+		echo "On-device execution of this script as root is disabled."
+		exit 1
+	fi
+
+	# This variable tells all parts of build system that build
+	# is performed on device.
+	export TERMUX_ON_DEVICE_BUILD=true
+else
+	export TERMUX_ON_DEVICE_BUILD=false
+fi
+
 # Special variable for internal use. It forces script to ignore
 # lock file.
 : "${TERMUX_BUILD_IGNORE_LOCK:=false}"
@@ -52,6 +71,14 @@ source "$TERMUX_SCRIPTDIR/scripts/build/termux_error_exit.sh"
 # Utility function to download a resource with an expected checksum.
 # shellcheck source=scripts/build/termux_download.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/termux_download.sh"
+
+# Utility function for setting up Cargo C-ABI helpers.
+# shellcheck source=scripts/build/setup/termux_setup_cargo_c.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_cargo_c.sh"
+
+# Utility function for setting up Crystal toolchain.
+# shellcheck source=scripts/build/setup/termux_setup_crystal.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_crystal.sh"
 
 # Utility function for setting up GHC toolchain.
 # shellcheck source=scripts/build/setup/termux_setup_ghc.sh
@@ -70,6 +97,10 @@ source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_cabal.sh"
 # shellcheck source=scripts/build/setup/termux_setup_jailbreak_cabal.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_jailbreak_cabal.sh"
 
+# Utility function for setting up GObject Introspection cross environment.
+# shellcheck source=scripts/build/setup/termux_setup_gir.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_gir.sh"
+
 # Utility function for setting up GN toolchain.
 # shellcheck source=scripts/build/setup/termux_setup_gn.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_gn.sh"
@@ -78,13 +109,21 @@ source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_gn.sh"
 # shellcheck source=scripts/build/setup/termux_setup_golang.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_golang.sh"
 
-# Utility function for python packages to setup a python crossenv.
-# shellcheck source=scripts/build/setup/termux_setup_python_crossenv.sh
-source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_python_crossenv.sh"
+# Utility function for setting up no-integrated (GNU Binutils) as.
+# shellcheck source=scripts/build/setup/termux_setup_no_integrated_as.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_no_integrated_as.sh"
+
+# Utility function for python packages to setup a python.
+# shellcheck source=scripts/build/setup/termux_setup_python_pip.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_python_pip.sh"
 
 # Utility function for rust-using packages to setup a rust toolchain.
 # shellcheck source=scripts/build/setup/termux_setup_rust.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_rust.sh"
+
+# Utility function for swift-using packages to setup a swift toolchain
+# shellcheck source=scripts/build/setup/termux_setup_swift.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/setup/termux_setup_swift.sh"
 
 # Utility function for zig-using packages to setup a zig toolchain.
 # shellcheck source=scripts/build/setup/termux_setup_zig.sh
@@ -134,6 +173,10 @@ source "$TERMUX_SCRIPTDIR/scripts/build/termux_get_repo_files.sh"
 # shellcheck source=scripts/build/termux_step_get_dependencies.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_get_dependencies.sh"
 
+# Download python dependency modules for compilation.
+# shellcheck source=scripts/build/termux_step_get_dependencies_python.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_get_dependencies_python.sh"
+
 # Handle config scripts that needs to be run during build. Not to be overridden by packages.
 # shellcheck source=scripts/build/termux_step_override_config_scripts.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_override_config_scripts.sh"
@@ -154,11 +197,11 @@ source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_create_timestamp_file.sh"
 # shellcheck source=scripts/build/get_source/termux_step_get_source.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/get_source/termux_step_get_source.sh"
 
-# Run from termux_step_get_source if TERMUX_PKG_SRCURL ends with .git.
+# Run from termux_step_get_source if TERMUX_PKG_SRCURL begins with "git+".
 # shellcheck source=scripts/build/get_source/termux_step_get_source.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/get_source/termux_git_clone_src.sh"
 
-# Run from termux_step_get_source if TERMUX_PKG_SRCURL does not ends with .git.
+# Run from termux_step_get_source if TERMUX_PKG_SRCURL does not begin with "git+".
 # shellcheck source=scripts/build/get_source/termux_download_src_archive.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/get_source/termux_download_src_archive.sh"
 
@@ -181,7 +224,15 @@ source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_handle_hostbuild.sh"
 # shellcheck source=scripts/build/termux_step_host_build.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_host_build.sh"
 
-# Setup a standalone Android NDK toolchain. Not to be overridden by packages.
+# Setup a standalone Android NDK 25c toolchain. Called from termux_step_setup_toolchain.
+# shellcheck source=scripts/build/toolchain/termux_setup_toolchain_25c.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/toolchain/termux_setup_toolchain_25c.sh"
+
+# Setup a standalone Android NDK 23c toolchain. Called from termux_step_setup_toolchain.
+# shellcheck source=scripts/build/toolchain/termux_setup_toolchain_23c.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/toolchain/termux_setup_toolchain_23c.sh"
+
+# Runs termux_step_setup_toolchain_${TERMUX_NDK_VERSION}. Not to be overridden by packages.
 # shellcheck source=scripts/build/termux_step_setup_toolchain.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_setup_toolchain.sh"
 
@@ -244,14 +295,14 @@ source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_install_service_scripts.sh"
 # shellcheck source=scripts/build/termux_step_install_license.sh
 source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_install_license.sh"
 
-# Function to cp (through tar) installed files to massage dir
-# shellcheck source=scripts/build/termux_step_extract_into_massagedir.sh
-source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_extract_into_massagedir.sh"
+# Check so that we have not modified $TERMUX_PREFIX, all files should
+# be installed into $TERMUX_PKG_MASSAGEDIR.
+# source=scripts/build/termux_step_check_prefix.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_check_prefix.sh"
 
 # Hook function to create {pre,post}install, {pre,post}rm-scripts for subpkgs
-termux_step_create_subpkg_debscripts() {
-	return
-}
+# shellcheck source=scripts/build/termux_step_create_subpkg_debscripts.sh
+source "$TERMUX_SCRIPTDIR/scripts/build/termux_step_create_subpkg_debscripts.sh"
 
 # Create all subpackages. Run from termux_step_massage
 # shellcheck source=scripts/build/termux_create_debian_subpackages.sh
@@ -272,22 +323,7 @@ termux_step_post_massage() {
 
 # Hook function to create {pre,post}install, {pre,post}rm-scripts and similar
 termux_step_create_debscripts() {
-	# Create debscripts for haskell packages.
-	if ls "${TERMUX_PKG_SRCDIR}"/*.cabal &>/dev/null && [ "${TERMUX_PKG_IS_HASKELL_LIB}" = true ]; then
-		cat <<-EOF >./postinst
-			#!${TERMUX_PREFIX}/bin/sh
-				sh ${TERMUX_PREFIX}/share/haskell/register/${TERMUX_PKG_NAME}.sh
-		EOF
-
-		cat <<-EOF >./prerm
-			#!${TERMUX_PREFIX}/bin/sh
-			if  [ "${TERMUX_PACKAGE_FORMAT}" = "pacman" ] || [ "\$1" = "remove" ] || [ "\$1" = "update" ]; then
-					sh ${TERMUX_PREFIX}/share/haskell/unregister/${TERMUX_PKG_NAME}.sh
-			fi
-		EOF
-	else
-		return 0
-	fi
+	return
 }
 
 # Convert Debian maintainer scripts into pacman-compatible installation hooks.
@@ -320,10 +356,24 @@ if [ "$TERMUX_ON_DEVICE_BUILD" = "true" ]; then
 	# Target architecture must be same as for environment used currently.
 	case "$TERMUX_APP_PACKAGE_MANAGER" in
 		"apt") TERMUX_ARCH=$(dpkg --print-architecture);;
-		"pacman") TERMUX_ARCH=$(pacman-conf | grep Architecture | sed 's/Architecture = //g');;
+		"pacman") TERMUX_ARCH=$(pacman-conf Architecture);;
 	esac
 	export TERMUX_ARCH
 fi
+
+# Check if the package is in the compiled list
+termux_check_package_in_built_packages_list() {
+	[ ! -f "$TERMUX_BUILD_PACKAGE_CALL_BUILT_PACKAGES_LIST_FILE_PATH" ] && termux_error_exit "ERROR: file '$TERMUX_BUILD_PACKAGE_CALL_BUILT_PACKAGES_LIST_FILE_PATH' not found."
+	cat "$TERMUX_BUILD_PACKAGE_CALL_BUILT_PACKAGES_LIST_FILE_PATH" | grep -q " $1 "
+	return $?
+}
+
+# Adds a package to the list of built packages if it is not in the list
+termux_add_package_to_built_packages_list() {
+	if ! termux_check_package_in_built_packages_list "$1"; then
+		echo -n "$1 " >> $TERMUX_BUILD_PACKAGE_CALL_BUILT_PACKAGES_LIST_FILE_PATH
+	fi
+}
 
 # Special hook to prevent use of "sudo" inside package build scripts.
 # build-package.sh shouldn't perform any privileged operations.
@@ -341,6 +391,7 @@ _show_usage() {
 	echo "  -d Build with debug symbols."
 	echo "  -D Build a disabled package in disabled-packages/."
 	echo "  -f Force build even if package has already been built."
+	echo "  -F Force build even if package and its dependencies have already been built."
 	[ "$TERMUX_ON_DEVICE_BUILD" = "false" ] && echo "  -i Download and extract dependencies instead of building them."
 	echo "  -I Download and extract dependencies instead of building them, keep existing $TERMUX_BASE_DIR files."
 	echo "  -q Quiet build."
@@ -363,7 +414,7 @@ while (($# >= 1)); do
 				if [ -z "$1" ]; then
 					termux_error_exit "./build-package.sh: argument to '--format' should not be empty"
 				fi
-				TERMUX_PACKAGE_FORMAT="$1"
+				export TERMUX_PACKAGE_FORMAT="$1"
 			else
 				termux_error_exit "./build-package.sh: option '--format' requires an argument"
 			fi
@@ -386,14 +437,24 @@ while (($# >= 1)); do
 		-d) export TERMUX_DEBUG_BUILD=true;;
 		-D) TERMUX_IS_DISABLED=true;;
 		-f) TERMUX_FORCE_BUILD=true;;
+		-F) TERMUX_FORCE_BUILD_DEPENDENCIES=true && TERMUX_FORCE_BUILD=true;;
 		-i)
 			if [ "$TERMUX_ON_DEVICE_BUILD" = "true" ]; then
 				termux_error_exit "./build-package.sh: option '-i' is not available for on-device builds"
+			elif [ "$TERMUX_PREFIX" != "/data/data/com.termux/files/usr" ]; then
+				termux_error_exit "./build-package.sh: option '-i' is available only when TERMUX_APP_PACKAGE is 'com.termux'"
 			else
 				export TERMUX_INSTALL_DEPS=true
 			fi
 			;;
-		-I) export TERMUX_INSTALL_DEPS=true && export TERMUX_NO_CLEAN=true;;
+		-I)
+			if [ "$TERMUX_PREFIX" != "/data/data/com.termux/files/usr" ]; then
+				termux_error_exit "./build-package.sh: option '-I' is available only when TERMUX_APP_PACKAGE is 'com.termux'"
+			else
+				export TERMUX_INSTALL_DEPS=true
+				export TERMUX_NO_CLEAN=true
+			fi
+			;;
 		-q) export TERMUX_QUIET_BUILD=true;;
 		-s) export TERMUX_SKIP_DEPCHECK=true;;
 		-o)
@@ -414,6 +475,13 @@ while (($# >= 1)); do
 	shift 1
 done
 unset -f _show_usage
+
+# Dependencies should be used from repo only if they are built for
+# same package name.
+if [ "$TERMUX_REPO_PACKAGE" != "$TERMUX_APP_PACKAGE" ]; then
+	echo "Ignoring -i option to download dependencies since repo package name ($TERMUX_REPO_PACKAGE) does not equal app package name ($TERMUX_APP_PACKAGE)"
+	TERMUX_INSTALL_DEPS=false
+fi
 
 if [ -n "${TERMUX_PACKAGE_FORMAT-}" ]; then
 	case "${TERMUX_PACKAGE_FORMAT-}" in
@@ -470,7 +538,7 @@ for ((i=0; i<${#PACKAGE_LIST[@]}; i++)); do
 				if [ -d "${TERMUX_SCRIPTDIR}/${package_directory}/${TERMUX_PKG_NAME}" ]; then
 					export TERMUX_PKG_BUILDER_DIR=${TERMUX_SCRIPTDIR}/$package_directory/$TERMUX_PKG_NAME
 					break
-				elif [ -n "${TERMUX_IS_DISABLED=""}" ] && [ -d "${TERMUX_SCRIPTDIR}/disabled-packages/${TERMUX_PKG_NAME}"]; then
+				elif [ -n "${TERMUX_IS_DISABLED=""}" ] && [ -d "${TERMUX_SCRIPTDIR}/disabled-packages/${TERMUX_PKG_NAME}" ]; then
 					export TERMUX_PKG_BUILDER_DIR=$TERMUX_SCRIPTDIR/disabled-packages/$TERMUX_PKG_NAME
 					break
 				fi
@@ -511,6 +579,7 @@ for ((i=0; i<${#PACKAGE_LIST[@]}; i++)); do
 		termux_step_setup_toolchain
 
 		if [ "$TERMUX_CONTINUE_BUILD" == "false" ]; then
+			termux_step_get_dependencies_python
 			termux_step_patch_package
 			termux_step_replace_guess_scripts
 			cd "$TERMUX_PKG_SRCDIR"
@@ -534,8 +603,8 @@ for ((i=0; i<${#PACKAGE_LIST[@]}; i++)); do
 		termux_step_post_make_install
 		termux_step_install_service_scripts
 		termux_step_install_license
+		termux_step_check_prefix
 		cd "$TERMUX_PKG_MASSAGEDIR"
-		termux_step_extract_into_massagedir
 		termux_step_massage
 		cd "$TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX"
 		termux_step_post_massage
@@ -547,6 +616,13 @@ for ((i=0; i<${#PACKAGE_LIST[@]}; i++)); do
 		else
 			termux_error_exit "Unknown packaging format '$TERMUX_PACKAGE_FORMAT'."
 		fi
+		# Saving a list of compiled packages for further work with it
+		termux_add_package_to_built_packages_list "$TERMUX_PKG_NAME"
 		termux_step_finish_build
 	) 5< "$TERMUX_BUILD_LOCK_FILE"
 done
+
+# Removing a file to store a list of compiled packages
+if [ "$TERMUX_BUILD_PACKAGE_CALL_DEPTH" = "0" ]; then
+	rm "$TERMUX_BUILD_PACKAGE_CALL_BUILT_PACKAGES_LIST_FILE_PATH"
+fi

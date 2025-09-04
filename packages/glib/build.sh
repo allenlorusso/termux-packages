@@ -2,18 +2,17 @@ TERMUX_PKG_HOMEPAGE=https://developer.gnome.org/glib/
 TERMUX_PKG_DESCRIPTION="Library providing core building blocks for libraries and applications written in C"
 TERMUX_PKG_LICENSE="LGPL-2.1"
 TERMUX_PKG_MAINTAINER="@termux"
-_MAJOR_VERSION=2.72
-TERMUX_PKG_VERSION=${_MAJOR_VERSION}.1
-TERMUX_PKG_REVISION=1
+_MAJOR_VERSION=2.76
+TERMUX_PKG_VERSION=${_MAJOR_VERSION}.3
 TERMUX_PKG_SRCURL=https://ftp.gnome.org/pub/gnome/sources/glib/${_MAJOR_VERSION}/glib-${TERMUX_PKG_VERSION}.tar.xz
-TERMUX_PKG_SHA256=c07e57147b254cef92ce80a0378dc0c02a4358e7de4702e9f403069781095fe2
-TERMUX_PKG_DEPENDS="libffi, libiconv, pcre, libandroid-support, zlib"
+TERMUX_PKG_SHA256=c0be444e403d7c3184d1f394f89f0b644710b5e9331b54fa4e8b5037813ad32a
+TERMUX_PKG_DEPENDS="libandroid-support, libffi, libiconv, pcre2, resolv-conf, zlib"
 TERMUX_PKG_BREAKS="glib-dev"
 TERMUX_PKG_REPLACES="glib-dev"
 
 TERMUX_PKG_EXTRA_CONFIGURE_ARGS="
+-Druntime_dir=$TERMUX_PREFIX/var/run
 -Dlibmount=disabled
--Diconv=external
 "
 
 TERMUX_PKG_RM_AFTER_INSTALL="

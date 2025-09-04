@@ -1,10 +1,10 @@
 TERMUX_PKG_HOMEPAGE=https://jfrog.com/getcli
-TERMUX_PKG_DESCRIPTION="A CLI for JFrog products."
+TERMUX_PKG_DESCRIPTION="A CLI for JFrog products"
 TERMUX_PKG_LICENSE="Apache-2.0"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION="2.17.0"
+TERMUX_PKG_VERSION="2.43.1"
 TERMUX_PKG_SRCURL=https://github.com/jfrog/jfrog-cli/archive/v$TERMUX_PKG_VERSION.tar.gz
-TERMUX_PKG_SHA256=ccd9457e097e187bfd083716cd7e071bb75c22a24d402839342c330a2e2cd72c
+TERMUX_PKG_SHA256=30fef29caf9677d1e764a2bd88e3fb2d033f0f58eb575f1d2a4b7360bf5b9c5d
 TERMUX_PKG_AUTO_UPDATE=true
 
 termux_step_make() {
@@ -13,7 +13,7 @@ termux_step_make() {
 
 	cd $TERMUX_PKG_SRCDIR
 	go build \
-		-o "$TERMUX_PREFIX/bin/jfrog" \
+		-o "$TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin/jfrog" \
 		-tags "linux extended" \
 		main.go
 		# "linux" tag should not be necessary
@@ -32,12 +32,11 @@ termux_step_make() {
 }
 
 termux_step_make_install() {
-	mkdir -p $TERMUX_PREFIX/share/bash-completion/completions
+	mkdir -p $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/bash-completion/completions
 	export JFROG_CLI_HOME_DIR=$TERMUX_PKG_BUILDDIR/.jfrog
 	mkdir -p $JFROG_CLI_HOME_DIR
 	$TERMUX_PKG_BUILDDIR/jfrog completion bash \
 		> $JFROG_CLI_HOME_DIR/jfrog_bash_completion
 	cp $JFROG_CLI_HOME_DIR/jfrog_bash_completion \
-		$TERMUX_PREFIX/share/bash-completion/completions/jfrog
-
+		$TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/bash-completion/completions/jfrog
 }

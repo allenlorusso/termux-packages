@@ -2,9 +2,9 @@ TERMUX_PKG_HOMEPAGE=https://termshark.io
 TERMUX_PKG_DESCRIPTION="A terminal UI for tshark, inspired by Wireshark"
 TERMUX_PKG_LICENSE="MIT"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION=2.3.0
-TERMUX_PKG_REVISION=1
-TERMUX_PKG_SRCURL=https://github.com/gcla/termshark.git
+TERMUX_PKG_VERSION=2.4.0
+TERMUX_PKG_REVISION=3
+TERMUX_PKG_SRCURL=git+https://github.com/gcla/termshark
 TERMUX_PKG_DEPENDS="tshark"
 
 termux_step_make() {

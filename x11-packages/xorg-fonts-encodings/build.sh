@@ -1,11 +1,11 @@
 TERMUX_PKG_HOMEPAGE=https://xorg.freedesktop.org/
 TERMUX_PKG_DESCRIPTION="X.org font encoding files"
 TERMUX_PKG_LICENSE="Public Domain"
+TERMUX_PKG_LICENSE_FILE="COPYING"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION=1.0.5
-TERMUX_PKG_REVISION=23
-TERMUX_PKG_SRCURL=https://xorg.freedesktop.org/releases/individual/font/encodings-${TERMUX_PKG_VERSION}.tar.bz2
-TERMUX_PKG_SHA256=bd96e16143a044b19e87f217cf6a3763a70c561d1076aad6f6d862ec41774a31
+TERMUX_PKG_VERSION=1.0.7
+TERMUX_PKG_SRCURL=https://xorg.freedesktop.org/releases/individual/font/encodings-${TERMUX_PKG_VERSION}.tar.xz
+TERMUX_PKG_SHA256=3a39a9f43b16521cdbd9f810090952af4f109b44fa7a865cd555f8febcea70a4
 TERMUX_PKG_PLATFORM_INDEPENDENT=true
 
 TERMUX_PKG_EXTRA_CONFIGURE_ARGS="--with-fontrootdir=$TERMUX_PREFIX/share/fonts"

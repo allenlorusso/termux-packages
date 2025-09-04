@@ -2,11 +2,12 @@ TERMUX_PKG_HOMEPAGE=https://www.nano-editor.org/
 TERMUX_PKG_DESCRIPTION="Small, free and friendly text editor"
 TERMUX_PKG_LICENSE="GPL-3.0"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION=6.3
+TERMUX_PKG_VERSION=7.2
 TERMUX_PKG_SRCURL=https://nano-editor.org/dist/latest/nano-$TERMUX_PKG_VERSION.tar.xz
-TERMUX_PKG_SHA256=eb532da4985672730b500f685dbaab885a466d08fbbf7415832b95805e6f8687
-TERMUX_PKG_DEPENDS="libandroid-support, libandroid-glob, ncurses"
+TERMUX_PKG_SHA256=86f3442768bd2873cec693f83cdf80b4b444ad3cc14760b74361474fc87a4526
+TERMUX_PKG_DEPENDS="libandroid-support, ncurses"
 TERMUX_PKG_EXTRA_CONFIGURE_ARGS="
+ac_cv_header_glob_h=no
 ac_cv_header_pwd_h=no
 --disable-libmagic
 --enable-utf8
@@ -15,13 +16,9 @@ ac_cv_header_pwd_h=no
 TERMUX_PKG_CONFFILES="etc/nanorc"
 TERMUX_PKG_RM_AFTER_INSTALL="bin/rnano share/man/man1/rnano.1 share/nano/man-html"
 
-termux_step_pre_configure() {
-	LDFLAGS+=" -landroid-glob"
-}
-
 termux_step_post_make_install() {
 	# Configure nano to use syntax highlighting:
-	NANORC=$TERMUX_PREFIX/etc/nanorc
+	NANORC=$TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/etc/nanorc
 	echo include \"$TERMUX_PREFIX/share/nano/\*nanorc\" > $NANORC
 }
 

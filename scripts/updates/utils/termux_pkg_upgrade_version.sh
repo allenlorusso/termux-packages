@@ -35,7 +35,7 @@ termux_pkg_upgrade_version() {
 
 	if [[ "${SKIP_VERSION_CHECK}" != "--skip-version-check" ]]; then
 		if ! termux_pkg_is_update_needed \
-			"${TERMUX_PKG_VERSION}" "${EPOCH}${LATEST_VERSION}"; then
+			"${TERMUX_PKG_VERSION#*:}" "${LATEST_VERSION}"; then
 			echo "INFO: No update needed. Already at version '${LATEST_VERSION}'."
 			return 0
 		fi
@@ -54,7 +54,7 @@ termux_pkg_upgrade_version() {
 			"${TERMUX_PKG_BUILDER_DIR}/build.sh"
 
 		# Update checksum
-		if [[ "${TERMUX_PKG_SHA256[*]}" != "SKIP_CHECKSUM" ]] && [[ "${TERMUX_PKG_SRCURL: -4}" != ".git" ]]; then
+		if [[ "${TERMUX_PKG_SHA256[*]}" != "SKIP_CHECKSUM" ]] && [[ "${TERMUX_PKG_SRCURL:0:4}" != "git+" ]]; then
 			echo n | "${TERMUX_SCRIPTDIR}/scripts/bin/update-checksum" "${TERMUX_PKG_NAME}" || {
 				git checkout -- "${TERMUX_PKG_BUILDER_DIR}"
 				git pull --rebase
@@ -63,12 +63,25 @@ termux_pkg_upgrade_version() {
 		fi
 
 		echo "INFO: Trying to build package."
-		if "${TERMUX_SCRIPTDIR}/scripts/run-docker.sh" ./build-package.sh -a "${TERMUX_ARCH}" -I "${TERMUX_PKG_NAME}"; then
+
+		for repo_path in $(jq --raw-output 'keys | .[]' ${TERMUX_SCRIPTDIR}/repo.json); do
+			_buildsh_path="${TERMUX_SCRIPTDIR}/${repo_path}/${TERMUX_PKG_NAME}/build.sh"
+			repo=$(jq --raw-output ".\"${repo_path}\".name" ${TERMUX_SCRIPTDIR}/repo.json)
+			repo=${repo#"termux-"}
+
+			if [ -f "${_buildsh_path}" ]; then
+				echo "INFO: Package ${TERMUX_PKG_NAME} exists in ${repo} repo."
+				unset _buildsh_path repo_path
+				break
+			fi
+		done
+
+		if "${TERMUX_SCRIPTDIR}/scripts/run-docker.sh" ./build-package.sh -a "${TERMUX_ARCH}" -i "${TERMUX_PKG_NAME}"; then
 			if [[ "${GIT_COMMIT_PACKAGES}" == "true" ]]; then
 				echo "INFO: Committing package."
 				stderr="$(
 					git add "${TERMUX_PKG_BUILDER_DIR}" 2>&1 >/dev/null
-					git commit -m "${TERMUX_PKG_NAME}: update to ${LATEST_VERSION}" \
+					git commit -m "bump(${repo}/${TERMUX_PKG_NAME}): ${LATEST_VERSION}" \
 						-m "This commit has been automatically submitted by Github Actions." 2>&1 >/dev/null
 				)" || {
 					termux_error_exit <<-EndOfError

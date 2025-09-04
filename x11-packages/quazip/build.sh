@@ -1,10 +1,10 @@
 TERMUX_PKG_HOMEPAGE=https://stachenov.github.io/quazip/
 TERMUX_PKG_DESCRIPTION="Qt/C++ wrapper over minizip library"
-TERMUX_PKG_LICENSE="GPL-3.0"
+TERMUX_PKG_LICENSE="LGPL-2.1"
+TERMUX_PKG_LICENSE_FILE="COPYING"
 TERMUX_PKG_MAINTAINER="Yisus7u7 <dev.yisus@hotmail.com>"
-TERMUX_PKG_VERSION=1.1
-TERMUX_PKG_REVISION=2
+TERMUX_PKG_VERSION=1.4
 TERMUX_PKG_SRCURL=https://github.com/stachenov/quazip/archive/refs/tags/v${TERMUX_PKG_VERSION}.tar.gz
-TERMUX_PKG_SHA256=54edce9c11371762bd4f0003c2937b5d8806a2752dd9c0fd9085e90792612ad0
-TERMUX_PKG_DEPENDS="qt5-qtbase, zlib"
-TERMUX_PKG_BUILD_DEPENDS="qt5-qtbase-cross-tools, qt5-qttools-cross-tools"
+TERMUX_PKG_SHA256=79633fd3a18e2d11a7d5c40c4c79c1786ba0c74b59ad752e8429746fe1781dd6
+TERMUX_PKG_DEPENDS="libbz2, libc++, qt5-qtbase, zlib"
+TERMUX_PKG_BUILD_DEPENDS="qt5-qtbase-cross-tools"

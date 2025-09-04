@@ -2,33 +2,30 @@ TERMUX_PKG_HOMEPAGE=https://starship.rs
 TERMUX_PKG_DESCRIPTION="A minimal, blazing fast, and extremely customizable prompt for any shell"
 TERMUX_PKG_LICENSE="ISC"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION="1.7.1"
+TERMUX_PKG_VERSION=1.15.0
 TERMUX_PKG_SRCURL=https://github.com/starship/starship/archive/v${TERMUX_PKG_VERSION}.tar.gz
-TERMUX_PKG_SHA256=364b8222e097a8c671a9d03788ffc745982f4e62ee59e75687eb75310fae64e0
+TERMUX_PKG_SHA256=e525476cf93d3a06332abf9e02415d4789fac6f28e4b7d98db7d83da08231828
 TERMUX_PKG_AUTO_UPDATE=true
-TERMUX_PKG_DEPENDS="openssl, zlib"
+TERMUX_PKG_BUILD_DEPENDS="zlib"
 TERMUX_PKG_BUILD_IN_SRC=true
 TERMUX_PKG_EXTRA_CONFIGURE_ARGS="--all-features"
 
 termux_step_pre_configure() {
 	termux_setup_rust
+	termux_setup_cmake
 	: "${CARGO_HOME:=${HOME}/.cargo}"
 	export CARGO_HOME
 
 	cargo fetch --target "${CARGO_TARGET_NAME}"
 
-	for d in "${CARGO_HOME}"/registry/src/github.com-*/libgit2-sys-*/libgit2; do
-		patch --silent -p1 -d "${d}" <"${TERMUX_PKG_BUILDER_DIR}"/getloadavg.diff || {
-			echo "[${FUNCNAME[0]}]: failed to patch libgit2. Exiting now."
-			exit 1
-		}
-		cp "${TERMUX_SCRIPTDIR}"/packages/libgit2/getloadavg.c "${d}"/src/util || exit 1
+	local p="cmake-0.1.50-src-lib.rs.diff"
+	local d
+	for d in $CARGO_HOME/registry/src/*/cmake-*; do
+		patch --silent -p1 -d ${d} \
+			< "$TERMUX_PKG_BUILDER_DIR/${p}" || :
 	done
 
 	CFLAGS+=" ${CPPFLAGS}"
-	if [[ "${TERMUX_ARCH}" == "arm" ]]; then
-		CFLAGS+=" -fno-integrated-as"
-	fi
 
 	mv "${TERMUX_PREFIX}"/lib/libz.so.1{,.tmp}
 	mv "${TERMUX_PREFIX}"/lib/libz.so{,.tmp}
@@ -40,11 +37,21 @@ termux_step_pre_configure() {
 		"${_CARGO_TARGET_LIBDIR}"/libz.so.1
 	ln -sfT "$(readlink -f "${TERMUX_PREFIX}"/lib/libz.so.tmp)" \
 		"${_CARGO_TARGET_LIBDIR}"/libz.so
+
+	RUSTFLAGS+=" -C link-arg=$($CC -print-libgcc-file-name)"
 }
 
 termux_step_post_make_install() {
 	mv "${TERMUX_PREFIX}"/lib/libz.so.1{.tmp,}
 	mv "${TERMUX_PREFIX}"/lib/libz.so{.tmp,}
+
+	# Make a placeholder for shell-completions (to be filled with postinst)
+	mkdir -p ${TERMUX_PREFIX}/share/bash-completions/completions
+	mkdir -p ${TERMUX_PREFIX}/share/fish/vendor_completions.d
+	mkdir -p ${TERMUX_PREFIX}/share/zsh/site-functions
+	touch ${TERMUX_PREFIX}/share/bash-completions/completions/starship
+	touch ${TERMUX_PREFIX}/share/fish/vendor_completions.d/starship.fish
+	touch ${TERMUX_PREFIX}/share/zsh/site-functions/_starship
 }
 
 termux_step_post_massage() {
@@ -55,19 +62,9 @@ termux_step_post_massage() {
 termux_step_create_debscripts() {
 	cat <<-EOF >./postinst
 		#!${TERMUX_PREFIX}/bin/sh
-		mkdir -p ${TERMUX_PREFIX}/share/bash-completions/completions
-		mkdir -p ${TERMUX_PREFIX}/share/fish/vendor_completions.d
-		mkdir -p ${TERMUX_PREFIX}/share/zsh/site-functions
 
 		starship completions bash > ${TERMUX_PREFIX}/share/bash-completions/completions/starship
 		starship completions fish > ${TERMUX_PREFIX}/share/fish/vendor_completions.d/starship.fish
 		starship completions zsh > ${TERMUX_PREFIX}/share/zsh/site-functions/_starship
-	EOF
-
-	cat <<-EOF >./prerm
-		#!${TERMUX_PREFIX}/bin/sh
-		rm -f ${TERMUX_PREFIX}/share/bash-completions/completions/starship
-		rm -f ${TERMUX_PREFIX}/share/fish/vendor_completions.d/starship.fish
-		rm -f ${TERMUX_PREFIX}/share/zsh/site-functions/_starship
 	EOF
 }

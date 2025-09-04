@@ -2,9 +2,9 @@ TERMUX_PKG_HOMEPAGE=https://rclone.org/
 TERMUX_PKG_DESCRIPTION="rsync for cloud storage"
 TERMUX_PKG_LICENSE="MIT"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION="1.58.1"
+TERMUX_PKG_VERSION="1.63.0"
 TERMUX_PKG_SRCURL=https://github.com/rclone/rclone/releases/download/v${TERMUX_PKG_VERSION}/rclone-v${TERMUX_PKG_VERSION}.tar.gz
-TERMUX_PKG_SHA256=4d1d50a5b4888aa8eca10624073759ab8376c8b1acb38a238831d40074792524
+TERMUX_PKG_SHA256=88ed9c876b03d2cc745463903ac5233e441cd56d0d1031906bc8381af11ea0c8
 TERMUX_PKG_AUTO_UPDATE=true
 
 termux_step_make_install() {
@@ -21,7 +21,7 @@ termux_step_make_install() {
 	# XXX: Fix read-only files which prevents removal of src dir.
 	chmod u+w -R .
 
-	cp rclone $TERMUX_PREFIX/bin/rclone
-	mkdir -p $TERMUX_PREFIX/share/man/man1/
-	cp rclone.1 $TERMUX_PREFIX/share/man/man1/
+	install -m700 rclone $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin/
+	mkdir -p $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/man/man1/
+	cp rclone.1 $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/man/man1/
 }

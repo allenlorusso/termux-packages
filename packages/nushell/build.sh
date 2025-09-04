@@ -2,14 +2,14 @@ TERMUX_PKG_HOMEPAGE=https://www.nushell.sh
 TERMUX_PKG_DESCRIPTION="A new type of shell operating on structured data"
 TERMUX_PKG_LICENSE="MIT"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION="0.63.0"
+TERMUX_PKG_VERSION="0.82.0"
+TERMUX_PKG_REVISION=1
 TERMUX_PKG_SRCURL=https://github.com/nushell/nushell/archive/$TERMUX_PKG_VERSION.tar.gz
-TERMUX_PKG_SHA256=36164bd0add2a0929e3b53d4f317e6703cab96b65a596fd562fd58f0f14d92c1
+TERMUX_PKG_SHA256=587847feeb9fc06eb2a9da5ff05ffea5238fe5928ebea944c042838d8ad136e8
 TERMUX_PKG_AUTO_UPDATE=true
 TERMUX_PKG_DEPENDS="openssl, zlib"
-TERMUX_PKG_AUTO_UPDATE=true
 TERMUX_PKG_BUILD_IN_SRC=true
-TERMUX_PKG_CONFIGURE_EXTRA_ARGS="--features=extra"
+TERMUX_PKG_EXTRA_CONFIGURE_ARGS="--features=extra"
 
 termux_step_pre_configure() {
 	termux_setup_rust
@@ -23,20 +23,22 @@ termux_step_pre_configure() {
 		RUSTFLAGS+=" -C link-arg=-latomic"
 	elif [ $TERMUX_ARCH = "x86_64" ]; then
 		pushd $_CARGO_TARGET_LIBDIR
-		local libgcc="$($CC -print-libgcc-file-name)"
-		echo "INPUT($libgcc -l:libunwind.a)" >libgcc.so
+		RUSTFLAGS+=" -C link-arg=$($CC -print-libgcc-file-name)"
+		echo "INPUT(-l:libunwind.a)" >libgcc.so
 		popd
+	fi
+	if [ $TERMUX_ARCH != "arm" ]; then
+		TERMUX_PKG_EXTRA_CONFIGURE_ARGS+=" --features=dataframe"
 	fi
 
 	: "${CARGO_HOME:=$HOME/.cargo}"
 	export CARGO_HOME
 
+	rm -rf $CARGO_HOME/registry/src/*/pwd-*
 	cargo fetch --target "${CARGO_TARGET_NAME}"
 
-	for d in $CARGO_HOME/registry/src/github.com-*/libgit2-sys-*/libgit2; do
-		patch --silent -p1 -d ${d} \
-			<$TERMUX_SCRIPTDIR/packages/libgit2/src-rand.c.patch || :
-		cp $TERMUX_SCRIPTDIR/packages/libgit2/getloadavg.c ${d}/src/ || :
+	for d in $CARGO_HOME/registry/src/*/pwd-*; do
+		patch --silent -p1 -d ${d} < $TERMUX_PKG_BUILDER_DIR/crates-pwd-for-android.diff || :
 	done
 
 	mv $TERMUX_PREFIX/lib/libz.so.1{,.tmp}

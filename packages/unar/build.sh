@@ -3,7 +3,7 @@ TERMUX_PKG_DESCRIPTION="Command line tools for archive and file unarchiving and 
 TERMUX_PKG_LICENSE="LGPL-2.1"
 TERMUX_PKG_MAINTAINER="@termux"
 TERMUX_PKG_VERSION=()
-TERMUX_PKG_REVISION=2
+TERMUX_PKG_REVISION=5
 TERMUX_PKG_VERSION+=(1.10.7)
 TERMUX_PKG_VERSION+=(1.1)
 TERMUX_PKG_SRCURL=(https://github.com/MacPaw/XADMaster/archive/v${TERMUX_PKG_VERSION}/XADMaster-${TERMUX_PKG_VERSION}.tar.gz
@@ -28,11 +28,11 @@ termux_step_pre_configure() {
 }
 
 termux_step_make_install() {
-	install -Dm700 -t $TERMUX_PREFIX/bin lsar unar
-	install -Dm600 -t $TERMUX_PREFIX/share/man/man1 Extra/*.1
-	mkdir -p $TERMUX_PREFIX/share/bash-completion/completions
+	install -Dm700 -t $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin lsar unar
+	install -Dm600 -t $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/man/man1 Extra/*.1
+	mkdir -p $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/bash-completion/completions
 	for c in lsar unar; do
 		install -Dm600 Extra/${c}.bash_completion \
-			$TERMUX_PREFIX/share/bash-completion/completions/${c}
+			$TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/bash-completion/completions/${c}
 	done
 }

@@ -1,10 +1,12 @@
 TERMUX_PKG_HOMEPAGE=https://mate-settings-daemon.mate-desktop.dev/
 TERMUX_PKG_DESCRIPTION="mate-settings-daemon is a fork of gnome-settings-daemon"
-TERMUX_PKG_LICENSE="GPL-2.0"
+TERMUX_PKG_LICENSE="GPL-2.0, LGPL-2.1"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION=1.24.2
-TERMUX_PKG_REVISION=6
+TERMUX_PKG_VERSION=1.26.1
 TERMUX_PKG_SRCURL=https://github.com/mate-desktop/mate-settings-daemon/releases/download/v$TERMUX_PKG_VERSION/mate-settings-daemon-$TERMUX_PKG_VERSION.tar.xz
-TERMUX_PKG_SHA256=8c25b4f8aba69b9a0597e8759f9ef23f12ac0d3153f3f5b5a6d4afd0733f3914
-TERMUX_PKG_DEPENDS="gtk3, dbus-glib, mate-desktop"
-TERMUX_PKG_RM_AFTER_INSTALL="share/glib-2.0/schemas/gschemas.compiled"
+TERMUX_PKG_SHA256=697ea65b542921c2b766145292d268d3009cc2da8316d2a7869869055e4b1859
+TERMUX_PKG_DEPENDS="atk, dbus, dbus-glib, dconf, fontconfig, freetype, gdk-pixbuf, glib, gtk3, harfbuzz, libcairo, libice, libmatekbd, libnotify, libsm, libx11, libxext, libxi, libxklavier, mate-desktop, pango, startup-notification, zlib"
+TERMUX_PKG_EXTRA_CONFIGURE_ARGS="
+--without-libcanberra
+--without-libmatemixer
+"

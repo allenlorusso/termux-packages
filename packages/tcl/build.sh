@@ -3,10 +3,9 @@ TERMUX_PKG_DESCRIPTION="Powerful but easy to learn dynamic programming language"
 TERMUX_PKG_LICENSE="custom"
 TERMUX_PKG_LICENSE_FILE="license.terms"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION=8.6.11
-TERMUX_PKG_REVISION=1
+TERMUX_PKG_VERSION=8.6.13
 TERMUX_PKG_SRCURL=https://downloads.sourceforge.net/project/tcl/Tcl/${TERMUX_PKG_VERSION}/tcl${TERMUX_PKG_VERSION}-src.tar.gz
-TERMUX_PKG_SHA256=8c0486668586672c5693d7d95817cb05a18c5ecca2f40e2836b9578064088258
+TERMUX_PKG_SHA256=43a1fae7412f61ff11de2cfd05d28cfc3a73762f354a417c62370a54e2caf066
 TERMUX_PKG_DEPENDS="zlib"
 TERMUX_PKG_BREAKS="tcl-dev, tcl-static"
 TERMUX_PKG_REPLACES="tcl-dev, tcl-static"
@@ -34,14 +33,14 @@ termux_step_pre_configure() {
 
 termux_step_post_make_install() {
 	# expect needs private headers
-	make install-private-headers
+	make install-private-headers DESTDIR=$TERMUX_PKG_MASSAGEDIR
 	local _MAJOR_VERSION=${TERMUX_PKG_VERSION:0:3}
-	cd $TERMUX_PREFIX/bin
+	cd $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/bin
 	ln -f -s tclsh$_MAJOR_VERSION tclsh
 
 	# Needed to install $TERMUX_PKG_LICENSE_FILE.
 	TERMUX_PKG_SRCDIR=$(dirname "$TERMUX_PKG_SRCDIR")
 
-	#avoid conflict with perl
-	mv $TERMUX_PREFIX/share/man/man3/Thread.3 $TERMUX_PREFIX/share/man/man3/Tcl_Thread.3
+	# avoid conflict with perl
+	mv $TERMUX_PKG_MASSAGEDIR/$TERMUX_PREFIX/share/man/man3/{,Tcl_}Thread.3
 }
